@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: three-player-card-battle
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NO_FILE_LOG
+        value: "1"

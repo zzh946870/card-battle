@@ -1,0 +1,16 @@
+{
+  "name": "three-player-card-battle",
+  "version": "1.0.0",
+  "description": "固定 3 人联机抽卡战斗互动游戏（服务器权威）",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

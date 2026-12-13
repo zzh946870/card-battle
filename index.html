@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三人群战 · 抽卡对决</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='80'%3E⚔️%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --gold:#c9a45c; --gold-bright:#f3d99a; --navy:#0d1730; --navy2:#16244a;
+  --ink:#070c1c; --text:#e8e2cf; --muted:#9aa3c0; --red:#d34a4a; --green:#58c98a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--text); background:radial-gradient(1200px 800px at 50% -10%,#1b2c58 0%,var(--ink) 60%);
+  overflow-x:hidden; min-height:100%;
+}
+#fx-layer{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.fx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+
+/* ---------- 通用 ---------- */
+button{font-family:inherit;cursor:pointer;border:1px solid var(--gold);background:linear-gradient(180deg,#22335f,#14203f);color:var(--text);border-radius:10px;padding:8px 14px;transition:.15s}
+button:hover:not(:disabled){border-color:var(--gold-bright);box-shadow:0 0 14px rgba(201,164,92,.45);transform:translateY(-1px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.gold{background:linear-gradient(180deg,var(--gold-bright),var(--gold));color:#2a1f08;font-weight:700}
+.hidden{display:none!important}
+
+/* ---------- 顶栏 ---------- */
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #2c3d6b;background:linear-gradient(180deg,rgba(13,23,48,.9),rgba(7,12,28,.6));position:sticky;top:0;z-index:20}
+header h1{font-size:18px;letter-spacing:3px;color:var(--gold-bright);text-shadow:0 0 12px rgba(201,164,92,.6)}
+header .meta{font-size:13px;color:var(--muted);display:flex;gap:16px}
+.badge{display:inline-block;border:1px solid var(--gold);border-radius:999px;padding:1px 10px;font-size:12px;color:var(--gold-bright)}
+
+/* ---------- 布局 ---------- */
+main{max-width:1180px;margin:0 auto;padding:16px 20px 180px}
+.arena{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+@media(max-width:900px){.arena{grid-template-columns:1fr}}
+
+/* ---------- 角色面板 ---------- */
+.player{position:relative;border:2px solid var(--gold);border-radius:18px;background:linear-gradient(180deg,var(--navy2),var(--ink));overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 30px rgba(201,164,92,.08)}
+.player.active{border-color:var(--gold-bright);box-shadow:0 0 22px rgba(243,217,154,.5)}
+.player.dead{filter:grayscale(.8) brightness(.55)}
+.player .portrait{position:relative;height:230px;overflow:hidden}
+.player .portrait img{width:100%;height:100%;object-fit:cover;object-position:top;opacity:.92}
+.player .portrait .frame-label{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 8px;background:linear-gradient(180deg,transparent,rgba(4,8,20,.92));font-size:12px}
+.player .portrait .frame-label .pname{font-size:16px;font-weight:700;color:var(--gold-bright);margin-bottom:2px}
+.player .portrait .frame-label .trait{color:#cfd6ec;line-height:1.4}
+.player .pinfo{padding:10px 12px}
+.hpbar{height:12px;border:1px solid #3a4a7a;border-radius:999px;background:#0a1128;overflow:hidden}
+.hpbar i{display:block;height:100%;background:linear-gradient(90deg,#3fae7a,#8be0a8);transition:width .35s}
+.hptext{font-size:12px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between}
+.slots{display:flex;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+.slot{border:1px dashed #3a4a7a;border-radius:8px;padding:3px 8px}
+.slot.on{border-color:var(--gold);color:var(--gold-bright)}
+.ptraits{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+
+/* ---------- 手牌 ---------- */
+#hand-zone{position:fixed;left:0;right:0;bottom:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(4,8,20,.95) 40%);z-index:15}
+#hand{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;min-height:120px}
+.card{width:138px;min-height:188px;border:1.5px solid var(--gold);border-radius:14px;background:linear-gradient(160deg,#1d2c55,#0b1228);padding:8px;position:relative;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:6px}
+.card:hover{transform:translateY(-6px);border-color:var(--gold-bright)}
+.card.selected{outline:2px solid var(--gold-bright);box-shadow:0 0 18px rgba(243,217,154,.5)}
+.card .cicon{font-size:30px;text-align:center;margin-top:6px}
+.card .cname{font-weight:700;font-size:13px;text-align:center;color:var(--gold-bright)}
+.card .cdesc{font-size:11px;color:#c6cee6;line-height:1.4;flex:1}
+.card .cmeta{font-size:10px;color:var(--muted);text-align:center}
+.card.attack{border-color:#7a3b3b}
+.card.defense{border-color:#3b6a7a}
+.card.special{border-color:#6a3b7a}
+.card .seal{position:absolute;top:6px;right:6px;background:var(--red);color:#fff;font-size:10px;border-radius:6px;padding:1px 6px}
+.card.flip{animation:flip .5s}
+@keyframes flip{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
+
+/* ---------- 操作面板 ---------- */
+#action-bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.panel{border:1px solid #2c3d6b;border-radius:14px;padding:12px;background:rgba(13,23,48,.7);margin-bottom:14px}
+.panel h3{font-size:14px;color:var(--gold-bright);margin-bottom:8px;letter-spacing:1px}
+#pool-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.pool-card{width:150px;border:1.5px solid #3a4a7a;border-radius:14px;padding:12px;text-align:center;background:linear-gradient(160deg,#1a2749,#0b1228)}
+.pool-card .picon{font-size:32px}
+.pool-card h4{margin:6px 0 4px;color:var(--text)}
+.pool-card p{font-size:11px;color:var(--muted)}
+
+/* ---------- 弹窗 ---------- */
+.modal-mask{position:fixed;inset:0;background:rgba(3,6,15,.78);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{width:min(720px,94vw);max-height:86vh;overflow:auto;border:2px solid var(--gold);border-radius:20px;background:linear-gradient(180deg,var(--navy2),var(--ink));padding:20px}
+.modal h2{color:var(--gold-bright);margin-bottom:12px;letter-spacing:2px}
+.pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pick-card{border:1.5px solid var(--gold);border-radius:14px;overflow:hidden;background:#0b1228;cursor:pointer;transition:.15s}
+.pick-card:hover{transform:translateY(-4px);box-shadow:0 0 16px rgba(201,164,92,.4)}
+.pick-card img{width:100%;height:150px;object-fit:cover;object-position:top}
+.pick-card .pc{padding:8px;font-size:12px}
+.pick-card .pc b{color:var(--gold-bright)}
+
+/* ---------- 日志 ---------- */
+#log-panel{max-height:150px;overflow:auto;font-size:12px;color:#b9c2dd;line-height:1.7}
+#log-panel div{border-bottom:1px dashed #1d2a4d}
+
+/* ---------- 特效 ---------- */
+.float-dmg{position:absolute;font-weight:900;font-size:26px;animation:floatUp 1.1s ease-out forwards;text-shadow:0 0 10px currentColor}
+@keyframes floatUp{0%{opacity:0;transform:translateY(10px) scale(.7)}20%{opacity:1;transform:translateY(0) scale(1.1)}100%{opacity:0;transform:translateY(-70px) scale(1)}}
+.beam{width:70vw;height:10px;background:linear-gradient(90deg,transparent,#fff,#ffd27a,transparent);border-radius:999px;filter:drop-shadow(0 0 12px #ffb347);animation:beam .5s ease-out forwards}
+@keyframes beam{from{opacity:1;transform:translate(-50%,-50%) rotate(-25deg) scaleX(.2)}to{opacity:0;transform:translate(-50%,-50%) rotate(-25deg) scaleX(1.2)}}
+.burst{width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,180,80,.9),rgba(211,74,74,.5) 40%,transparent 70%);animation:burst .6s ease-out forwards}
+@keyframes burst{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(-50%,-50%) scale(1.4);opacity:0}}
+.shield{width:180px;height:180px;border:3px solid rgba(140,200,255,.8);border-radius:50%;box-shadow:0 0 30px rgba(120,180,255,.5) inset;animation:shield .8s ease-out forwards}
+@keyframes shield{from{transform:translate(-50%,-50%) scale(.6);opacity:1}to{transform:translate(-50%,-50%) scale(1.15);opacity:0}}
+.fog{width:240px;height:160px;background:radial-gradient(ellipse,rgba(160,170,200,.5),transparent 70%);border-radius:50%;animation:fog 1s ease-out forwards}
+@keyframes fog{from{opacity:0;transform:translate(-50%,-50%) scale(.7)}to{opacity:.9;transform:translate(-50%,-50%) scale(1.2)}}
+.heal{width:160px;height:160px;background:radial-gradient(circle,rgba(88,201,138,.7),transparent 70%);border-radius:50%;animation:heal .9s ease-out forwards}
+@keyframes heal{from{transform:translate(-50%,-50%) scale(.5);opacity:1}to{transform:translate(-50%,-50%) scale(1.2);opacity:0}}
+.lightning{width:6px;height:60vh;background:linear-gradient(180deg,#fff,#8ec9ff,transparent);clip-path:polygon(40% 0,60% 0,55% 30%,70% 30%,45% 100%,35% 55%,25% 55%);animation:lz .4s ease-out forwards}
+@keyframes lz{from{opacity:1}to{opacity:0}}
+
+.center-tip{text-align:center;color:var(--muted);font-size:13px;padding:10px}
+.mode-tag{font-size:11px;color:var(--muted);margin-left:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>✦ 三人群战 · 抽卡对决 ✦</h1>
+  <div class="meta">
+    <span id="meta-round">第 - 回合</span>
+    <span id="meta-phase" class="badge">等待</span>
+    <span id="meta-seed"></span>
+  </div>
+</header>
+
+<main>
+  <div id="lobby" class="panel">
+    <h3>加入房间（满 3 人自动开局）</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="name-input" placeholder="你的称号" style="padding:9px 12px;border-radius:10px;border:1px solid var(--gold);background:#0b1228;color:var(--text)">
+      <button id="join-btn" class="gold">连接入场</button>
+      <span class="mode-tag">断线后可用同一称号重连，状态保留</span>
+    </div>
+  </div>
+
+  <div id="arena" class="arena"></div>
+
+  <div id="draw-panel" class="panel hidden">
+    <h3>抽卡阶段 · 选择一个卡池抽 1 张</h3>
+    <div id="pool-row">
+      <div class="pool-card" data-pool="attack"><div class="picon">⚔️</div><h4>攻击池</h4><p>单体伤害为主</p></div>
+      <div class="pool-card" data-pool="defense"><div class="picon">🛡️</div><h4>防御池</h4><p>抵挡 / 反刺 / 回流</p></div>
+      <div class="pool-card" data-pool="special" id="pool-special"><div class="picon">🌀</div><h4>特殊池</h4><p>每 5 回合开放 · 限抽 2 张</p></div>
+    </div>
+  </div>
+
+  <div id="action-panel" class="panel hidden">
+    <h3>行动阶段</h3>
+    <div id="action-bar"></div>
+    <div id="trait-bar" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px"></div>
+  </div>
+
+  <div id="log-panel"></div>
+</main>
+
+<div id="hand-zone">
+  <div id="hand"></div>
+</div>
+
+<div id="fx-layer"></div>
+
+<!-- 选角弹窗 -->
+<div id="pick-modal" class="modal-mask hidden">
+  <div class="modal">
+    <h2>选择你的角色（不可重复）</h2>
+    <div class="pick-grid" id="pick-grid"></div>
+  </div>
+</div>
+
+<!-- 通用弹窗（观星 / 变化 / 查看手牌 / 弃牌） -->
+<div id="generic-modal" class="modal-mask hidden">
+  <div class="modal">
+    <h2 id="generic-title"></h2>
+    <div id="generic-body"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ---------- 角色数据表（与服务器 data.js 保持一致；图片由需求方提供） ----------
+const CHARACTERS = {
+  philosopher:{id:'philosopher',name:'哲学家',hp:90,tier:'T0',image:'philosopher.webp',traits:[
+    {name:'洞察',desc:'从攻/防池抽卡时高等级牌权重 ×2'},
+    {name:'观星',desc:'每回合首次攻/防抽卡抽 2 选 1'},
+    {name:'重抽',desc:'每场 3 次，每回合最多 1 次同池重抽'}]},
+  lone_warrior:{id:'lone_warrior',name:'孤勇者',hp:90,tier:'T1',image:'lone_warrior.webp',traits:[
+    {name:'不屈',desc:'攻击 +5；自身防御 +5，给他人挂盾不享受'}]},
+  astronaut:{id:'astronaut',name:'宇航员',hp:100,tier:'T1',image:'astronaut.webp',traits:[
+    {name:'探索未知',desc:'每回合 1 次/每场 4 次：查看手牌并封印 1 张'}]},
+  monkey_king:{id:'monkey_king',name:'美侯王',hp:90,tier:'T1',image:'monkey_king.webp',traits:[
+    {name:'七十二变',desc:'每回合 1 次/每场 4 次：复制目标 2 选 1 手牌'}]},
+  whale_king:{id:'whale_king',name:'鲸鱼王',hp:100,tier:'T1',image:'whale_king.webp',traits:[
+    {name:'吞天纳海',desc:'血量上限可突破'},
+    {name:'回潮',desc:'每回合开始 +1 血（受禁疗限制）'},
+    {name:'天躯',desc:'第 2/4/6…回合上限 +2'}]},
+};
+
+// ---------- 状态 ----------
+let ws=null, myId=null, state=null;
+let pending=null; // {type, cardUid, targetId}
+let lastLogKeys=new Set();
+let exploreHand=null;
+
+const $=id=>document.getElementById(id);
+
+// ---------- 连接 ----------
+function connect(){
+  const name=$('name-input').value.trim()||'无名旅人';
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${proto}://${location.host}`);
+  ws.onopen=()=>ws.send(JSON.stringify({act:'join',name,playerId:localStorage.getItem('pcb_pid')}));
+  ws.onmessage=ev=>{
+    const msg=JSON.parse(ev.data);
+    if(msg.type==='joined'){myId=msg.playerId;localStorage.setItem('pcb_pid',myId);$('meta-seed').textContent='seed='+msg.seed;}
+    else if(msg.type==='state'){state=msg.state;render();}
+    else if(msg.type==='error'){alert(msg.reason);}
+    else handleSideMessage(msg);
+  };
+  ws.onclose=()=>{setTimeout(connect,1500);};
+}
+$('join-btn').onclick=connect;
+
+function send(act,extra={}){ws&&ws.send(JSON.stringify({act,...extra}));}
+
+// ---------- 侧通道消息 ----------
+function handleSideMessage(msg){
+  if(msg.type==='star_offers'){openStar(msg.candidates);}
+  else if(msg.type==='explore_hand'){exploreHand=msg;openExplore();}
+  else if(msg.type==='transform_offers'){openTransform(msg);}
+  else if(msg.type==='need_discard'){openDiscard(msg.count);}
+  else if(msg.type==='penman_choose'){openPenman();}
+  else if(msg.type==='swap_result'){/* 双方各自可见 */}
+  else if(msg.type==='sealed_notice'){spawnFx('fog',document.body);}
+}
+
+// ---------- 渲染 ----------
+function render(){
+  if(!state)return;
+  $('meta-round').textContent='第 '+state.roundNo+' 回合';
+  const phaseMap={lobby:'等待',pick:'选角',draw:'抽卡',hidden:'暗置',action:'行动',settle:'结算',over:'结束'};
+  $('meta-phase').textContent=phaseMap[state.phase]||state.phase;
+
+  // 已入场则隐藏加入面板
+  $('lobby').classList.toggle('hidden', state.players && state.players.length > 0);
+
+  // 角色面板
+  const arena=$('arena');arena.innerHTML='';
+  state.players.forEach(p=>{
+    const c=p.character?CHARACTERS[p.character]:null;
+    const div=document.createElement('div');
+    div.className='player'+(p.acting?' active':'')+(p.alive?'':' dead');
+    div.dataset.pid=p.id;
+    const img=c?c.image:'philosopher.webp';
+    const traits=c?c.traits.map(t=>`<div class="trait">【${t.name}】${t.desc}</div>`).join(''):'<div class="trait">未选角</div>';
+    div.innerHTML=`
+      <div class="portrait">
+        <img src="${img}" alt="">
+        <div class="frame-label">
+          <div class="pname">${p.name}${c?` <span class="badge">${c.tier}</span>`:''}</div>
+          ${traits}
+        </div>
+      </div>
+      <div class="pinfo">
+        <div class="hpbar"><i style="width:${Math.max(0,p.hp/p.maxHp*100)}%"></i></div>
+        <div class="hptext"><span>HP ${p.hp}/${p.maxHp}</span><span>${p.alive?'存活':'淘汰'}</span></div>
+        <div class="slots">
+          <span class="slot ${p.defSlot?'on':''}">防御 ${p.defSlot?(p.defSlot.hidden?'?':'✓'):'—'}</span>
+          <span class="slot ${p.specSlot?'on':''}">特殊 ${p.specSlot?(p.specSlot.hidden?'?':'✓'):'—'}</span>
+        </div>
+      </div>`;
+    div.onclick=()=>onTargetClick(p.id);
+    arena.appendChild(div);
+  });
+
+  // 手牌
+  const hand=$('hand');hand.innerHTML='';
+  state.hand.forEach(c=>{
+    const el=document.createElement('div');
+    el.className=`card ${c.def.kind}`;
+    el.dataset.uid=c.uid;
+    el.innerHTML=`
+      ${c.sealed?'<span class="seal">封印</span>':''}
+      <div class="cicon">${c.def.icon}</div>
+      <div class="cname">${c.def.name}</div>
+      <div class="cdesc">${cardDesc(c.def)}</div>
+      <div class="cmeta">${c.def.kind==='attack'?'攻击':c.def.kind==='defense'?'防御':'特殊'}</div>`;
+    el.onclick=()=>onCardClick(c.uid,el);
+    hand.appendChild(el);
+  });
+
+  // 面板显隐
+  $('draw-panel').classList.toggle('hidden',state.phase!=='draw');
+  $('action-panel').classList.toggle('hidden',state.phase!=='action');
+  // 特殊池可用性
+  const sp=$('pool-special');
+  sp.style.opacity=(state.specialOpen&&(state.trait?state.trait.specialDraws<2:true))?1:.4;
+
+  renderActionBar();
+  renderLogs();
+}
+
+function cardDesc(d){
+  if(d.kind==='attack'){
+    if(d.id==='jiutian')return '25 伤害；2 回合内他人禁疗';
+    if(d.id==='cangqiong')return '除月光外防御无视，20 伤害';
+    if(d.id==='zhongyan')return '自扣 5，对其余每人 20';
+    return '造成 '+d.base+' 点伤害';
+  }
+  if(d.kind==='defense'){
+    if(d.mode==='plain')return '抵消 '+d.block+' 伤害';
+    if(d.mode==='overflow')return '抵消 10，溢出转治疗';
+    if(d.mode==='pct')return '减免 40% 伤害';
+    if(d.mode==='dodge')return '抵挡下一次指向攻击';
+    if(d.mode==='reflect')return '抵挡 15，返还 30%';
+    if(d.mode==='timeflow')return '占槽 2 回合，返伤 50%';
+  }
+  return (d.effect||'').slice(0,42);
+}
+
+// ---------- 操作 ----------
+function renderActionBar(){
+  const bar=$('action-bar');bar.innerHTML='';
+  const trait=$('trait-bar');trait.innerHTML='';
+  if(state.phase!=='action')return;
+  const me=state.players.find(p=>p.id===myId);
+  if(!me||!me.alive)return;
+  const isActor=me.acting;
+  if(!isActor){bar.innerHTML='<div class="center-tip">等待其他玩家行动…</div>';return;}
+
+  const pass=document.createElement('button');pass.textContent='放弃（隐藏操作）';pass.onclick=()=>send('pass');bar.appendChild(pass);
+
+  // 特性按钮
+  const ch=state.players.find(p=>p.id===myId)?.character;
+  if(ch==='astronaut'&&state.trait.exploreUses<4){
+    const b=document.createElement('button');b.textContent='🔭 探索未知（剩 '+(4-state.trait.exploreUses)+'）';
+    b.onclick=()=>{pending={type:'explore'};setHint('点击目标玩家使用探索');};
+    trait.appendChild(b);
+  }
+  if(ch==='monkey_king'&&state.trait.transformUses<4){
+    const b=document.createElement('button');b.textContent='🐒 七十二变（剩 '+(4-state.trait.transformUses)+'）';
+    b.onclick=()=>{pending={type:'transform'};setHint('点击目标玩家，展示其 2 张手牌');};
+    trait.appendChild(b);
+  }
+}
+
+function setHint(t){let h=$('action-bar .center-tip');if(!h){h=document.createElement('div');h.className='center-tip';$('action-bar').prepend(h);}h.textContent=t;}
+
+function onCardClick(uid,el){
+  const card=state.hand.find(c=>c.uid===uid);
+  if(!card)return;
+  if(state.phase==='draw'){
+    // 抽卡阶段点击手牌无操作
+    return;
+  }
+  if(state.phase==='hidden'){
+    if(card.def.kind==='defense'){pending={type:'hideDef',cardUid:uid};setHint('选择要挂盾的目标玩家');}
+    return;
+  }
+  if(state.phase!=='action')return;
+  document.querySelectorAll('.card').forEach(x=>x.classList.remove('selected'));
+  el.classList.add('selected');
+  if(card.def.kind==='attack'){pending={type:'attack',cardUid:uid};setHint('选择攻击目标玩家');}
+  else if(card.def.kind==='special'){
+    if(['mingdao','xianzhe','gogogo','beishui','bawang','pingfen'].includes(card.def.id)){
+      send('special',{cardUid:uid});pending=null;
+    }else if(card.def.id==='handswap'||card.def.id==='liangbai'){
+      pending={type:'special',cardUid:uid};setHint('选择目标玩家');
+    }else if(card.def.id==='huoshui'){
+      pending={type:'hideSpec',cardUid:uid};setHint('选择转移目标玩家');
+    }else if(card.def.id==='penman'){
+      pending={type:'special',cardUid:uid};
+      send('special',{cardUid:uid}); // 服务器返回 penman_choose
+    }
+  }
+}
+
+function onTargetClick(pid){
+  if(!pending)return;
+  if(pid===myId&&!['hideDef'].includes(pending.type))return;
+  switch(pending.type){
+    case 'attack':send('attack',{cardUid:pending.cardUid,targetId:pid});break;
+    case 'special':send('special',{cardUid:pending.cardUid,targetId:pid});break;
+    case 'hideDef':send('hideDef',{cardUid:pending.cardUid,targetId:pid});break;
+    case 'hideSpec':send('hideSpec',{cardUid:pending.cardUid,targetId:pid});break;
+    case 'explore':send('exploreView',{targetId:pid});break;
+    case 'transform':{
+      const card=state.hand.find(c=>c.uid===pending.cardUid);
+      if(!card){alert('请先选择要变化的手牌');return;}
+      send('transformOffer',{cardUid:pending.cardUid,targetId:pid});
+      break;
+    }
+  }
+  pending=null;
+}
+
+// 抽卡池按钮
+document.querySelectorAll('.pool-card').forEach(el=>{
+  el.onclick=()=>{
+    const pool=el.dataset.pool;
+    if(pool==='special'&&!state.specialOpen)return;
+    send('draw',{pool});
+  };
+});
+
+// ---------- 弹窗 ----------
+function openStar(candidates){
+  $('generic-title').textContent='✨ 观星：选择 1 张入手';
+  const body=$('generic-body');body.innerHTML='';
+  candidates.forEach(d=>{
+    const c=document.createElement('div');c.className='pool-card';c.style.display='inline-block';c.style.margin='6px';
+    c.innerHTML=`<div class="picon">${d.icon}</div><h4>${d.name}</h4><p>${cardDesc(d)}</p>`;
+    c.onclick=()=>{send('star',{defId:d.id});$('generic-modal').classList.add('hidden');};
+    body.appendChild(c);
+  });
+  $('generic-modal').classList.remove('hidden');
+  // 重抽按钮
+  const rb=document.createElement('button');rb.textContent='🔄 重抽（替换刚入手牌）';rb.style.marginTop='10px';
+  rb.onclick=()=>{send('redraw');$('generic-modal').classList.add('hidden');};
+  body.appendChild(rb);
+}
+
+function openExplore(){
+  $('generic-title').textContent='🔭 探索未知：选择 1 张封印';
+  const body=$('generic-body');body.innerHTML='';
+  exploreHand.hand.forEach(c=>{
+    const el=document.createElement('div');el.className='pool-card';el.style.display='inline-block';el.style.margin='6px';
+    el.innerHTML=`<div class="picon">${c.icon}</div><h4>${c.name}</h4>`;
+    el.onclick=()=>{send('exploreSeal',{targetId:exploreHand.target,cardUid:c.uid});$('generic-modal').classList.add('hidden');exploreHand=null;};
+    body.appendChild(el);
+  });
+  $('generic-modal').classList.remove('hidden');
+}
+
+function openTransform(msg){
+  $('generic-title').textContent='🐒 七十二变：复制 1 张替换手牌';
+  const body=$('generic-body');body.innerHTML='';
+  msg.offers.forEach(o=>{
+    const el=document.createElement('div');el.className='pool-card';el.style.display='inline-block';el.style.margin='6px';
+    el.innerHTML=`<div class="picon">${o.icon}</div><h4>${o.name}</h4>`;
+    el.onclick=()=>send('transformPick',{defId:o.defId});
+    body.appendChild(el);
+  });
+  $('generic-modal').classList.remove('hidden');
+}
+
+function openDiscard(count){
+  $('generic-title').textContent='🗑️ 手牌超出上限：弃置 '+count+' 张';
+  const body=$('generic-body');body.innerHTML='';
+  const chosen=new Set();
+  state.hand.forEach(c=>{
+    const el=document.createElement('div');el.className='card';el.style.display='inline-flex';el.style.margin='6px';
+    el.innerHTML=`<div class="cicon">${c.def.icon}</div><div class="cname">${c.def.name}</div>`;
+    el.onclick=()=>{chosen.has(c.uid)?chosen.delete(c.uid):chosen.add(c.uid);el.classList.toggle('selected');};
+    body.appendChild(el);
+  });
+  const ok=document.createElement('button');ok.className='gold';ok.textContent='确认弃牌';ok.style.marginTop='10px';
+  ok.onclick=()=>{if(chosen.size!==count){alert('需弃 '+count+' 张');return;}send('discard',{uids:[...chosen]});$('generic-modal').classList.add('hidden');};
+  body.appendChild(ok);
+  $('generic-modal').classList.remove('hidden');
+}
+
+function openPenman(){
+  $('generic-title').textContent='💰 盆满钵满：选择一池抽 1 张';
+  const body=$('generic-body');body.innerHTML='';
+  ['attack','defense'].forEach(pool=>{
+    const el=document.createElement('div');el.className='pool-card';el.style.display='inline-block';el.style.margin='6px';
+    el.innerHTML=pool==='attack'?'<div class="picon">⚔️</div><h4>攻击池</h4>':'<div class="picon">🛡️</div><h4>防御池</h4>';
+    el.onclick=()=>{send('penman',{pool});$('generic-modal').classList.add('hidden');};
+    body.appendChild(el);
+  });
+  $('generic-modal').classList.remove('hidden');
+}
+
+// ---------- 选角 ----------
+function renderPick(){
+  const grid=$('pick-grid');grid.innerHTML='';
+  Object.values(CHARACTERS).forEach(c=>{
+    const el=document.createElement('div');el.className='pick-card';
+    el.innerHTML=`<img src="${c.image}"><div class="pc"><b>${c.name}</b> · ${c.hp} 血 · ${c.tier}<br>${c.traits.map(t=>'【'+t.name+'】').join(' ')}</div>`;
+    el.onclick=()=>send('pick',{charId:c.id});
+    grid.appendChild(el);
+  });
+}
+
+// ---------- 日志与特效 ----------
+function renderLogs(){
+  const box=$('log-panel');box.innerHTML='';
+  (state.logTail||[]).forEach(l=>{
+    const key=l.t+'|'+l.type+'|'+l.player+'|'+l.detail;
+    const div=document.createElement('div');
+    div.textContent=`[${l.round||'-'}] ${l.player||'系统'} · ${l.type}：${l.detail}`;
+    box.appendChild(div);
+    if(!lastLogKeys.has(key)){spawnFromLog(l);lastLogKeys.add(key);}
+  });
+  box.scrollTop=box.scrollHeight;
+}
+
+function spawnFromLog(l){
+  const target=state.players.find(p=>p.id===l.target)||state.players.find(p=>p.id===l.player);
+  const anchor=target?document.querySelector(`.player[data-pid="${target.id}"]`):document.body;
+  if(!anchor)return;
+  if(l.type==='damage'){
+    const m=l.detail.match(/(-?\d+)/);
+    spawnFloat(anchor,m?m[1]:'-?',l.detail.includes('反刺')?'#ff9a9a':'#ff5b5b');
+    spawnFx(Math.random()<.5?'beam':'burst',anchor);
+  }else if(l.type==='heal'){spawnFloat(anchor,'+','#58c98a');spawnFx('heal',anchor);}
+  else if(l.type==='defense_consume'||l.type==='defense'){spawnFx('shield',anchor);}
+  else if(l.type==='special_trigger'){spawnFx('shield',anchor);}
+  else if(l.type==='hide_defense'||l.type==='hide_special'||l.type==='cancel_defense'){spawnFx('fog',anchor);}
+  else if(l.type==='reflect'){spawnFloat(anchor,'↩','#ffb347');}
+  else if(l.type==='revive'){spawnFx('heal',anchor);}
+}
+
+function spawnFloat(anchor,text,color){
+  const r=anchor.getBoundingClientRect();
+  const f=document.createElement('div');f.className='float-dmg';f.style.color=color;
+  f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top+30)+'px';f.style.position='fixed';
+  f.textContent=text;$('fx-layer').appendChild(f);setTimeout(()=>f.remove(),1100);
+}
+function spawnFx(kind,anchor){
+  const layer=$('fx-layer');const fx=document.createElement('div');fx.className='fx';
+  const r=anchor.getBoundingClientRect();
+  fx.style.left=(r.left+r.width/2)+'px';fx.style.top=(r.top+r.height/2)+'px';
+  const map={beam:'beam',burst:'burst',shield:'shield',fog:'fog',heal:'heal',lightning:'lightning'};
+  fx.classList.add(map[kind]||'burst');layer.appendChild(fx);
+  setTimeout(()=>fx.remove(),1000);
+}
+
+// 选角弹窗在进入 pick 阶段时弹出
+const _render=render;
+render=function(){_render();if(state&&state.phase==='pick'){$('pick-modal').classList.remove('hidden');renderPick();}else{$('pick-modal').classList.add('hidden');}};
+</script>
+</body>
+</html>
