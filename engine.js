@@ -35,6 +35,7 @@ class Room {
     this.order = [];
     this.actionIdx = 0;
     this.forbidHealRounds = 0; // 九天揽月场地禁疗（来源死亡仍持续）
+    this.forbidHealBy = null;
     this.logs = [];
     this.pending = {}; // 等待玩家选择的临时状态: playerId -> obj
     this.timers = [];
@@ -58,6 +59,7 @@ class Room {
     this.order = [];
     this.actionIdx = 0;
     this.forbidHealRounds = 0;
+    this.forbidHealBy = null;
     this.logs = [];
     this.pending = {};
     this.timers = [];
@@ -465,6 +467,7 @@ class Room {
     }
     if (card.def.id === 'jiutian') {
       this.forbidHealRounds = 2;
+      this.forbidHealBy = p.id;
       this.addLog({ player: p.id, type: 'field', detail: '九天揽月：2 大回合内除自身外禁疗' });
     }
     this._finishAction(p);
@@ -614,7 +617,7 @@ class Room {
 
   _forbidHeal(target) {
     // 九天揽月：除自身外禁疗
-    return this.forbidHealRounds > 0;
+    return this.forbidHealRounds > 0 && (!target || target.id !== this.forbidHealBy);
   }
 
   _heal(p, n, reason) {
@@ -839,7 +842,10 @@ class Room {
       }
       p.hidDefThisRound = false;
     }
-    if (this.forbidHealRounds > 0) this.forbidHealRounds -= 1;
+    if (this.forbidHealRounds > 0) {
+      this.forbidHealRounds -= 1;
+      if (this.forbidHealRounds === 0) this.forbidHealBy = null;
+    }
 
     const alive = this.alivePlayers();
     if (alive.length <= 1) {

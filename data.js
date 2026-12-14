@@ -108,7 +108,7 @@ const DEFENSE_POOL = [
 
 /** 特殊卡池（固定权重总 79，不享受哲学家洞察/观星/重抽） */
 const SPECIAL_POOL = [
-  { id: 'handswap',  name: '神机妙手',   kind: 'special', weight: 9, icon: '🃏', effect: '指定自己 1 张手牌，与目标玩家随机 1 张手牌交换；不可交换暗置/封印牌；双方可见新牌，其他玩家不可见。' },
+  { id: 'handswap',  name: '神机妙手',   kind: 'special', weight: 9, icon: '🃏', effect: '与目标玩家随机交换各 1 张手牌；双方可见换来的牌。' },
   { id: 'mingdao',   name: '名刀·司命',   kind: 'special', weight: 10, icon: '🗡️', mode: 'dodge', effect: '暗置特殊槽，抵挡一次伤害，除苍穹之下；触发后消耗；可挡终焉寂灭中自己的那份 20。' },
   { id: 'xianzhe',   name: '贤者之甲',     kind: 'special', weight: 8, icon: '⚜️', effect: '使用后记录；死亡时自动以基础血量 50% 复活（90→45，100→50）；消耗，仅一次；与两败标记复活冲突时贤者优先。' },
   { id: 'penman',    name: '盆满钵满',     kind: 'special', weight: 8, icon: '💰', effect: '从攻击池或防御池任选一池抽 1 张立即入手；超手牌上限立即弃到 6；可触发洞察权重，不触发观星与重抽。' },
