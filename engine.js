@@ -41,6 +41,7 @@ class Room {
     this.nextSeat = 0;
     this.winner = null;
     this.finished = false;
+    this.deadline = 0;
     // 外部注入：broadcast / send / onClose
     this.hooks = { broadcast: () => {}, send: () => {}, log: () => {} };
   }
@@ -62,6 +63,7 @@ class Room {
     this.timers = [];
     this.winner = null;
     this.finished = false;
+    this.deadline = 0;
     this.hooks = hooks;
   }
 
@@ -180,6 +182,7 @@ class Room {
     this.addLog({ type: 'phase', detail: '第 ' + r + ' 大回合开始' });
 
     // 抽卡阶段超时：未抽卡者随机攻/防池抽 1
+    this.deadline = this.now() + DRAW_TIMEOUT_MS;
     this.setTimeout(() => this._drawTimeout(), DRAW_TIMEOUT_MS);
     this._pushState();
   }
@@ -318,6 +321,7 @@ class Room {
   _enterHidden() {
     this.clearTimers();
     this.phase = 'hidden';
+    this.deadline = this.now() + HIDDEN_WINDOW_MS;
     this.addLog({ type: 'phase', detail: '自由暗置窗口（' + Math.round(HIDDEN_WINDOW_MS / 1000) + ' 秒）' });
     this.setTimeout(() => this._enterAction(), HIDDEN_WINDOW_MS);
     this._pushState();
@@ -392,6 +396,7 @@ class Room {
     this.phase = 'action';
     this.order = this.rng.shuffle(this.alivePlayers().map(p => p.id));
     this.actionIdx = 0;
+    this.deadline = 0;
     this.addLog({ type: 'phase', detail: '行动阶段，顺序：' + this.order.join(' → ') });
     this._nextAction();
     this._pushState();
@@ -411,6 +416,7 @@ class Room {
     }
     const actor = this._currentActor();
     if (!actor) { this._endRound(); return; }
+    this.deadline = this.now() + ACTION_TIMEOUT_MS;
     this.setTimeout(() => {
       if (!actor.acted) {
         this.addLog({ player: actor.id, type: 'auto_pass', detail: '行动超时，放弃' });
@@ -807,6 +813,7 @@ class Room {
     if (alive.length === 1) {
       this.winner = alive[0];
       this.phase = 'over';
+      this.deadline = 0;
       this.finished = true;
       this.addLog({ type: 'victory', detail: this.winner.name + ' 胜利' });
     }
@@ -814,6 +821,7 @@ class Room {
 
   _endRound() {
     this.phase = 'settle';
+    this.deadline = 0;
     // gogogo 回合结束恢复
     for (const p of this.alivePlayers()) {
       if (p.gogogoRounds > 0) {
@@ -872,7 +880,7 @@ class Room {
     });
 
     const snap = {
-      roomId: this.roomId, phase: this.phase, roundNo: this.roundNo,
+      roomId: this.roomId, phase: this.phase, roundNo: this.roundNo, deadline: this.deadline,
       specialOpen: this.specialOpen(), forbidHeal: this.forbidHealRounds > 0,
       players, order: this.order, actionIdx: this.actionIdx,
       winner: this.winner ? { id: this.winner.id, name: this.winner.name } : null,
