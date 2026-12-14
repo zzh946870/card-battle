@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
-<meta name="xjd-build" content="20261214-1921">
+<meta name="xjd-build" content="20261214-1928">
 <title>星际导战 · 三人群战</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.92em' font-size='78'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 <style>
@@ -880,7 +880,7 @@ function openStar(cands){
   if((t.redrawCharges||0)>0){
     var b=document.createElement('button');
     b.className='modal-btn';
-    b.innerHTML='🔄 重抽（剩 '+t.redrawCharges+' 次）';
+    b.innerHTML='🔄 重抽候选（剩 '+t.redrawCharges+' 次）';
     b.onclick=function(){AWAIT_STAR=false;send('redraw');closeModal();DRAWING=true;
       setTimeout(function(){if(DRAWING){DRAWING=false;if(G)renderAll();}},4000);};
     body.appendChild(b);

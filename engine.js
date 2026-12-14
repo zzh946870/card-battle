@@ -247,16 +247,14 @@ class Room {
     if (p.redrawUsedRound === this.roundNo) return { ok: false, reason: '本回合已重抽' };
     if (p.redrawCharges <= 0) return { ok: false, reason: '重抽次数已用完' };
     const pend = this.pending[playerId];
-    const pool = pend && pend.kind === 'redraw' ? pend.pool : 'attack';
-    // 找到刚入手的观星牌（手牌中最后一张 attack/defense）
-    const last = [...p.hand].reverse().find(c => c.def.kind !== 'special');
-    if (!last) return { ok: false, reason: '无可重抽牌' };
-    const def = this._weightedDraw(pool, true);
-    p.hand = p.hand.map(c => c.uid === last.uid ? makeCard(def.id) : c);
+    if (!pend || pend.kind !== 'star') return { ok: false, reason: '当前没有可重抽的观星牌' };
+    const pool = pend.pool === 'defense' ? 'defense' : 'attack';
+    const c1 = this._weightedDraw(pool, true);
+    const c2 = this._weightedDraw(pool, true);
+    pend.candidates = [c1.id, c2.id];
     p.redrawCharges -= 1; p.redrawUsedRound = this.roundNo;
-    delete this.pending[playerId];
-    this.addLog({ player: p.id, type: 'redraw', detail: '重抽为 ' + def.name });
-    this._afterDraw(p);
+    this.hooks.send(playerId, { type: 'star_offers', pool, candidates: [c1, c2] });
+    this.addLog({ player: p.id, type: 'redraw', detail: '重抽观星候选' });
     return { ok: true };
   }
 
